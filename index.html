@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMSMSim — Motor Drive Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d1117;
+  --panel: #161b27;
+  --panel2: #1c2333;
+  --border: #243048;
+  --accent: #00cfff;
+  --accent2: #00e5a0;
+  --text: #c9d1d9;
+  --text-dim: #4a5568;
+  --text-muted: #7a8799;
+  --orange: #f0a500;
+  --pink: #ff4d8f;
+  --purple: #9f7aea;
+  --green: #00e5a0;
+  --blue: #4db8ff;
+  --teal: #00cfff;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100vh; }
+
+/* ── NAV ── */
+nav {
+  display:flex; align-items:center; gap:2.5rem;
+  padding:.9rem 2rem; background:var(--bg);
+  border-bottom:1px solid var(--border);
+  position:sticky; top:0; z-index:200;
+}
+.nav-logo {
+  display:flex; align-items:center; gap:.5rem;
+  font-family:'Space Mono',monospace; font-size:1.05rem; font-weight:700; color:#fff;
+  text-decoration:none;
+}
+.nav-dot { width:8px; height:8px; background:var(--accent); border-radius:50%; flex-shrink:0; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.7)} }
+.nav-links { display:flex; gap:2rem; list-style:none; margin-left:.5rem; }
+.nav-links a { color:var(--text-muted); text-decoration:none; font-size:.85rem; transition:color .2s; }
+.nav-links a:hover { color:var(--text); }
+.nav-right { margin-left:auto; display:flex; gap:.8rem; align-items:center; }
+.btn-ghost { background:none; border:1px solid var(--border); color:var(--text); font-family:'Inter',sans-serif; font-size:.85rem; padding:.42rem 1.1rem; border-radius:6px; cursor:pointer; transition:border-color .2s; }
+.btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+.btn-accent { background:var(--accent); color:#000; font-family:'Inter',sans-serif; font-weight:600; font-size:.85rem; padding:.45rem 1.2rem; border:none; border-radius:6px; cursor:pointer; transition:opacity .2s,box-shadow .2s; }
+.btn-accent:hover { opacity:.88; box-shadow:0 0 20px rgba(0,207,255,.3); }
+
+/* ── HERO ── */
+.hero { text-align:center; padding:5rem 2rem 3.5rem; }
+.hero h1 { font-family:'Space Mono',monospace; font-size:clamp(2rem,5vw,3.4rem); font-weight:700; color:#fff; line-height:1.1; margin-bottom:1rem; }
+.hero h1 span { color:var(--accent); }
+.hero p { color:var(--text-muted); font-size:1.05rem; max-width:540px; margin:0 auto 2rem; line-height:1.7; }
+.hero-actions { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; }
+.hero-tag { display:inline-block; background:rgba(0,207,255,.08); border:1px solid rgba(0,207,255,.2); color:var(--accent); font-family:'Space Mono',monospace; font-size:.65rem; letter-spacing:.12em; padding:.3rem .9rem; border-radius:2px; margin-bottom:1.8rem; text-transform:uppercase; }
+
+/* ── SIMULATOR SHELL ── */
+.sim-shell {
+  max-width:980px; margin:0 auto 4rem; padding:0 1.5rem;
+  position:relative;
+}
+
+/* gate overlay */
+.gate-overlay {
+  display:none; position:absolute; inset:0;
+  background:rgba(10,14,22,.94);
+  backdrop-filter:blur(8px);
+  z-index:50; border-radius:10px;
+  align-items:center; justify-content:center;
+  flex-direction:column; gap:1.2rem; text-align:center; padding:2.5rem;
+}
+.gate-overlay.show { display:flex; }
+.gate-icon { font-size:2.8rem; }
+.gate-title { font-family:'Space Mono',monospace; font-size:1.3rem; color:#fff; }
+.gate-sub { font-size:.9rem; color:var(--text-muted); line-height:1.6; max-width:380px; }
+.gate-btn { background:var(--accent); color:#000; font-family:'Inter',sans-serif; font-weight:600; font-size:.95rem; padding:.8rem 2rem; border:none; border-radius:6px; cursor:pointer; transition:box-shadow .2s; }
+.gate-btn:hover { box-shadow:0 0 30px rgba(0,207,255,.4); }
+.gate-plans { display:flex; gap:.7rem; flex-wrap:wrap; justify-content:center; margin-top:.3rem; }
+.gate-plan { background:var(--panel2); border:1px solid var(--border); border-radius:6px; padding:.7rem 1.3rem; cursor:pointer; transition:border-color .2s; }
+.gate-plan:hover { border-color:var(--accent); }
+.gate-plan-name { font-family:'Space Mono',monospace; font-size:.65rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.08em; }
+.gate-plan-price { font-family:'Space Mono',monospace; font-size:1.05rem; color:#fff; font-weight:700; margin-top:.2rem; }
+
+/* top bar */
+.sim-topbar {
+  background:var(--panel2); border:1px solid var(--border);
+  border-radius:10px 10px 0 0; padding:.75rem 1.2rem;
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.8rem;
+}
+.sim-brand { font-family:'Space Mono',monospace; font-size:.72rem; color:var(--accent); letter-spacing:.08em; text-transform:uppercase; }
+.run-strip { display:flex; align-items:center; gap:1rem; }
+.run-label { font-family:'Space Mono',monospace; font-size:.62rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.08em; }
+.run-dots { display:flex; gap:5px; }
+.run-dot { width:9px; height:9px; border-radius:50%; border:1px solid var(--text-dim); background:transparent; transition:all .3s; }
+.run-dot.active { background:var(--accent); border-color:var(--accent); box-shadow:0 0 6px rgba(0,207,255,.5); }
+.run-dot.spent { background:#1e2d3d; border-color:#1e2d3d; }
+.run-left { font-family:'Space Mono',monospace; font-size:.65rem; color:var(--accent); }
+
+/* param bar */
+.param-bar {
+  background:var(--panel); border-left:1px solid var(--border); border-right:1px solid var(--border);
+  padding:.9rem 1.2rem;
+  display:flex; align-items:center; flex-wrap:wrap; gap:.7rem 1.5rem;
+}
+.param-item { display:flex; align-items:center; gap:.55rem; }
+.param-label { font-family:'Space Mono',monospace; font-size:.6rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; white-space:nowrap; }
+.param-input {
+  background:#0d1117; border:1px solid var(--border);
+  color:var(--text); font-family:'Space Mono',monospace; font-size:.78rem;
+  padding:.3rem .55rem; border-radius:4px; width:90px; outline:none;
+  transition:border-color .2s;
+}
+.param-input:focus { border-color:var(--accent); }
+.param-input:disabled { color:var(--text-dim); cursor:not-allowed; border-color:#131c2e; opacity:.5; }
+.param-unit { font-family:'Space Mono',monospace; font-size:.6rem; color:var(--text-dim); }
+.run-btn {
+  margin-left:auto; background:var(--accent); color:#000;
+  font-family:'Space Mono',monospace; font-weight:700; font-size:.75rem; letter-spacing:.06em;
+  text-transform:uppercase; padding:.45rem 1.4rem; border:none; border-radius:5px;
+  cursor:pointer; transition:box-shadow .2s,opacity .2s; white-space:nowrap;
+}
+.run-btn:hover:not(:disabled) { box-shadow:0 0 20px rgba(0,207,255,.35); }
+.run-btn:disabled { background:#1a2a3a; color:var(--text-dim); cursor:not-allowed; }
+.lock-badge {
+  display:none; align-items:center; gap:.4rem;
+  font-family:'Space Mono',monospace; font-size:.62rem; color:var(--orange);
+  background:rgba(240,165,0,.08); border:1px solid rgba(240,165,0,.2);
+  padding:.28rem .7rem; border-radius:4px;
+}
+.lock-badge.show { display:flex; }
+.subscribe-inline { background:none; border:1px solid var(--accent); color:var(--accent); font-family:'Space Mono',monospace; font-size:.62rem; padding:.28rem .7rem; border-radius:4px; cursor:pointer; transition:background .2s; }
+.subscribe-inline:hover { background:rgba(0,207,255,.1); }
+
+/* chart grid */
+.chart-grid {
+  display:grid; grid-template-columns:1fr 1fr;
+  border-left:1px solid var(--border); border-right:1px solid var(--border);
+}
+.chart-card {
+  background:var(--panel); padding:1rem 1.2rem;
+  border-right:1px solid var(--border); border-bottom:1px solid var(--border);
+  position:relative;
+}
+.chart-card:nth-child(even) { border-right:none; }
+.chart-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:.6rem; }
+.chart-label { font-family:'Space Mono',monospace; font-size:.62rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.08em; }
+.chart-value { font-family:'Space Mono',monospace; font-size:.78rem; color:var(--text); }
+
+canvas.chart { width:100%; height:130px; display:block; }
+
+/* wide card (3-phase) */
+.chart-card-wide {
+  grid-column:1 / -1;
+  background:var(--panel); padding:1rem 1.2rem;
+  border-bottom:1px solid var(--border);
+  border-left:none; border-right:none;
+}
+.phase-legend { display:flex; gap:1.2rem; justify-content:center; margin-bottom:.6rem; }
+.phase-legend-item { display:flex; align-items:center; gap:.35rem; font-family:'Space Mono',monospace; font-size:.62rem; color:var(--text-muted); }
+.legend-swatch { width:10px; height:10px; border-radius:2px; }
+
+/* bottom bar */
+.sim-bottombar {
+  background:var(--panel2); border:1px solid var(--border); border-top:none;
+  border-radius:0 0 10px 10px;
+  padding:.7rem 1.2rem;
+  display:flex; align-items:center; justify-content:space-between;
+  font-family:'Space Mono',monospace; font-size:.62rem; color:var(--text-dim);
+}
+.status-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#22c55e; margin-right:.4rem; }
+.status-dot.idle { background:var(--text-dim); }
+
+/* ── FEATURES / PRICING ── */
+.section { max-width:980px; margin:0 auto; padding:4rem 1.5rem; }
+.section-label { font-family:'Space Mono',monospace; font-size:.65rem; letter-spacing:.15em; text-transform:uppercase; color:var(--accent); margin-bottom:.7rem; }
+.section-title { font-family:'Space Mono',monospace; font-size:clamp(1.4rem,3vw,2.2rem); color:#fff; font-weight:700; margin-bottom:.9rem; }
+.section-sub { color:var(--text-muted); font-size:.95rem; line-height:1.7; max-width:560px; }
+
+.full-divider { height:1px; background:var(--border); }
+
+.features-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--border); margin-top:2.5rem; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+.feat-card { background:var(--panel); padding:1.6rem; transition:background .2s; }
+.feat-card:hover { background:var(--panel2); }
+.feat-icon { font-size:1.3rem; margin-bottom:.7rem; }
+.feat-title { font-family:'Space Mono',monospace; font-size:.78rem; color:#fff; margin-bottom:.45rem; text-transform:uppercase; letter-spacing:.04em; }
+.feat-desc { font-size:.82rem; color:var(--text-muted); line-height:1.6; }
+
+.pricing-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-top:2.5rem; }
+.plan { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:2rem 1.6rem; position:relative; transition:border-color .3s; }
+.plan.featured { border-color:var(--accent); }
+.plan-badge { position:absolute; top:-11px; left:50%; transform:translateX(-50%); background:var(--accent); color:#000; font-family:'Space Mono',monospace; font-size:.6rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; padding:.25rem .75rem; border-radius:2px; white-space:nowrap; }
+.plan-name { font-family:'Space Mono',monospace; font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; color:var(--text-muted); margin-bottom:.6rem; }
+.plan-price { font-family:'Space Mono',monospace; font-size:2.4rem; font-weight:700; color:#fff; line-height:1; }
+.plan-price sup { font-size:1rem; color:var(--text-muted); vertical-align:super; font-weight:400; }
+.plan-price sub { font-size:.8rem; color:var(--text-muted); font-weight:400; }
+.plan-desc { font-size:.8rem; color:var(--text-muted); margin-top:.6rem; line-height:1.5; }
+.plan-div { height:1px; background:var(--border); margin:1.4rem 0; }
+.plan-feats { list-style:none; display:flex; flex-direction:column; gap:.55rem; margin-bottom:1.6rem; }
+.plan-feats li { font-size:.82rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:.55rem; line-height:1.4; }
+.plan-feats li::before { content:'✓'; color:var(--accent); font-size:.72rem; flex-shrink:0; margin-top:1px; }
+.plan-feats li.off { color:#2d3748; }
+.plan-feats li.off::before { content:'–'; color:#2d3748; }
+.plan-btn { width:100%; padding:.78rem; border-radius:5px; font-family:'Space Mono',monospace; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; border:none; transition:all .2s; }
+.plan-btn.ol { background:transparent; border:1px solid var(--border); color:var(--text); }
+.plan-btn.ol:hover { border-color:var(--accent); color:var(--accent); }
+.plan-btn.fl { background:var(--accent); color:#000; }
+.plan-btn.fl:hover { box-shadow:0 0 24px rgba(0,207,255,.35); }
+
+footer { border-top:1px solid var(--border); padding:2rem 2rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; }
+.footer-logo { font-family:'Space Mono',monospace; font-size:.85rem; color:var(--accent); font-weight:700; display:flex; align-items:center; gap:.5rem; }
+.footer-note { font-family:'Space Mono',monospace; font-size:.65rem; color:var(--text-dim); }
+
+/* MODAL */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.88); backdrop-filter:blur(8px); z-index:1000; align-items:center; justify-content:center; }
+.modal-overlay.open { display:flex; }
+.modal { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:2.6rem; max-width:480px; width:100%; margin:1rem; position:relative; animation:mIn .25s ease; }
+@keyframes mIn { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+.modal-x { position:absolute; top:1rem; right:1.2rem; background:none; border:none; color:var(--text-muted); font-size:1.3rem; cursor:pointer; }
+.modal-x:hover { color:#fff; }
+.modal h2 { font-family:'Space Mono',monospace; font-size:1.2rem; color:#fff; margin-bottom:.25rem; }
+.modal-tag { font-family:'Space Mono',monospace; font-size:.62rem; color:var(--accent); letter-spacing:.1em; text-transform:uppercase; margin-bottom:1.3rem; }
+.fg { margin-bottom:.95rem; }
+.fg label { display:block; font-size:.72rem; font-weight:500; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:.35rem; }
+.fg input, .fg select { width:100%; background:#0d1117; border:1px solid var(--border); border-radius:5px; padding:.65rem .85rem; color:#fff; font-family:'Inter',sans-serif; font-size:.9rem; outline:none; transition:border-color .2s; appearance:none; }
+.fg input:focus,.fg select:focus { border-color:var(--accent); }
+.fr { display:grid; grid-template-columns:1fr 1fr; gap:.85rem; }
+.sub-btn { width:100%; margin-top:1.2rem; padding:.9rem; background:var(--accent); color:#000; border:none; border-radius:5px; font-family:'Space Mono',monospace; font-size:.78rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; transition:box-shadow .2s; }
+.sub-btn:hover { box-shadow:0 0 28px rgba(0,207,255,.4); }
+.form-note { text-align:center; font-size:.7rem; color:var(--text-dim); margin-top:.75rem; }
+.success-view { display:none; text-align:center; padding:.5rem 0; }
+.success-view .sicon { font-size:3rem; margin-bottom:.8rem; }
+.success-view h2 { font-family:'Space Mono',monospace; font-size:1.2rem; color:#fff; margin-bottom:.5rem; }
+.success-view p { font-size:.85rem; color:var(--text-muted); line-height:1.6; }
+
+@media(max-width:720px){
+  nav{gap:1rem;padding:.8rem 1rem;}
+  .nav-links{display:none;}
+  .chart-grid{grid-template-columns:1fr;}
+  .chart-card:nth-child(even){border-right:1px solid var(--border);}
+  .features-grid,.pricing-grid{grid-template-columns:1fr;}
+  .plan.featured{transform:none;}
+  .param-bar{gap:.5rem .8rem;}
+  footer{flex-direction:column;text-align:center;}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="#"><div class="nav-dot"></div>PMSMSim</a>
+  <ul class="nav-links">
+    <li><a href="#sim">Simulator</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="btn-ghost" onclick="openModal('Pro','$79/mo')">Log in</button>
+    <button class="btn-accent" onclick="openModal('Pro','$79/mo')">Get access</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-tag">Surface-mounted PMSM · Simulink R2025a · dq-frame</div>
+  <h1>Simulate a <span>PMSM</span><br>in real-time</h1>
+  <p>Interactive motor drive simulator from validated Simulink parameters. Free for 5 runs — subscribe to unlock full parameter control.</p>
+  <div class="hero-actions">
+    <button class="btn-accent" style="font-size:.95rem;padding:.7rem 1.8rem" onclick="document.getElementById('sim').scrollIntoView({behavior:'smooth'})">Try free simulator ↓</button>
+    <button class="btn-ghost" style="font-size:.95rem;padding:.7rem 1.8rem" onclick="document.getElementById('pricing').scrollIntoView({behavior:'smooth'})">View plans</button>
+  </div>
+</div>
+
+<!-- SIMULATOR -->
+<div class="sim-shell" id="sim">
+
+  <!-- GATE OVERLAY (shown when runs depleted) -->
+  <div class="gate-overlay" id="gateOverlay">
+    <div class="gate-icon">🔒</div>
+    <div class="gate-title">Free runs used up</div>
+    <p class="gate-sub">You've used all 5 free simulation runs. Subscribe to run unlimited simulations with full parameter control — change Rs, Lls, Lm, flux linkage, speed, and more.</p>
+    <div class="gate-plans">
+      <div class="gate-plan" onclick="openModal('Basic','$29/mo')">
+        <div class="gate-plan-name">Basic</div>
+        <div class="gate-plan-price">$29<span style="font-size:.7rem;color:var(--text-muted)">/mo</span></div>
+      </div>
+      <div class="gate-plan" onclick="openModal('Pro','$79/mo')" style="border-color:var(--accent)">
+        <div class="gate-plan-name" style="color:var(--accent)">Pro ★</div>
+        <div class="gate-plan-price">$79<span style="font-size:.7rem;color:var(--text-muted)">/mo</span></div>
+      </div>
+      <div class="gate-plan" onclick="openModal('Enterprise','$199/mo')">
+        <div class="gate-plan-name">Enterprise</div>
+        <div class="gate-plan-price">$199<span style="font-size:.7rem;color:var(--text-muted)">/mo</span></div>
+      </div>
+    </div>
+    <button class="gate-btn" onclick="openModal('Pro','$79/mo')">Subscribe now</button>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="sim-topbar">
+    <span class="sim-brand">⚡ PMSM Simulator · Sell.m / R2025a</span>
+    <div class="run-strip">
+      <span class="run-label">Free runs</span>
+      <div class="run-dots">
+        <div class="run-dot" id="rd0"></div>
+        <div class="run-dot" id="rd1"></div>
+        <div class="run-dot" id="rd2"></div>
+        <div class="run-dot" id="rd3"></div>
+        <div class="run-dot" id="rd4"></div>
+      </div>
+      <span class="run-left" id="runLeftTxt">5 left</span>
+    </div>
+  </div>
+
+  <!-- PARAM BAR -->
+  <div class="param-bar">
+    <div class="param-item">
+      <span class="param-label">Rs</span>
+      <input class="param-input" id="p_Rs" type="number" value="1.72" step="0.01" min="0.001" disabled>
+      <span class="param-unit">Ω</span>
+    </div>
+    <div class="param-item">
+      <span class="param-label">Lls</span>
+      <input class="param-input" id="p_Lls" type="number" value="16.365" step="0.1" min="0.001" disabled>
+      <span class="param-unit">mH</span>
+    </div>
+    <div class="param-item">
+      <span class="param-label">Lm</span>
+      <input class="param-input" id="p_Lm" type="number" value="4.690" step="0.1" min="0.001" disabled>
+      <span class="param-unit">mH</span>
+    </div>
+    <div class="param-item">
+      <span class="param-label">λM</span>
+      <input class="param-input" id="p_lam" type="number" value="0.1722" step="0.001" min="0.001" disabled>
+      <span class="param-unit">Wb</span>
+    </div>
+    <div class="param-item">
+      <span class="param-label">ωr ref</span>
+      <input class="param-input" id="p_wr" type="number" value="1200" step="50" min="0" disabled>
+      <span class="param-unit">RPM</span>
+    </div>
+    <div class="param-item">
+      <span class="param-label">TL</span>
+      <input class="param-input" id="p_TL" type="number" value="0.5" step="0.1" min="0" disabled>
+      <span class="param-unit">N·m</span>
+    </div>
+    <div class="param-item">
+      <span class="param-label">P pairs</span>
+      <input class="param-input" id="p_P" type="number" value="1" step="1" min="1" max="8" disabled>
+    </div>
+    <div class="lock-badge" id="lockBadge" style="display:none">
+      🔐 Locked
+      <button class="subscribe-inline" onclick="openModal('Basic','$29/mo')">Unlock →</button>
+    </div>
+    <button class="run-btn" id="runBtn" onclick="runSim()">▶ Run</button>
+  </div>
+
+  <!-- CHART GRID -->
+  <div class="chart-grid">
+
+    <!-- Rotor speed -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-label">Rotor Speed — WR</span>
+        <span class="chart-value" id="v_wr">— RPM</span>
+      </div>
+      <canvas class="chart" id="c_wr"></canvas>
+    </div>
+
+    <!-- Electromagnetic torque -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-label">Electromagnetic Torque — TE</span>
+        <span class="chart-value" id="v_te">— N·m</span>
+      </div>
+      <canvas class="chart" id="c_te"></canvas>
+    </div>
+
+    <!-- d-axis current -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-label">D-Axis Current — ID</span>
+        <span class="chart-value" id="v_id">— A</span>
+      </div>
+      <canvas class="chart" id="c_id"></canvas>
+    </div>
+
+    <!-- q-axis current -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-label">Q-Axis Current — IQ</span>
+        <span class="chart-value" id="v_iq">— A</span>
+      </div>
+      <canvas class="chart" id="c_iq"></canvas>
+    </div>
+
+    <!-- d-axis voltage -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-label">D-Axis Voltage — VD</span>
+        <span class="chart-value" id="v_vd">— V</span>
+      </div>
+      <canvas class="chart" id="c_vd"></canvas>
+    </div>
+
+    <!-- q-axis voltage -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-label">Q-Axis Voltage — VQ</span>
+        <span class="chart-value" id="v_vq">— V</span>
+      </div>
+      <canvas class="chart" id="c_vq"></canvas>
+    </div>
+
+    <!-- 3-phase wide -->
+    <div class="chart-card-wide">
+      <div class="chart-header">
+        <span class="chart-label">3-Phase Stator Currents (IA, IB, IC)</span>
+        <span class="chart-value" id="v_ia">— A</span>
+      </div>
+      <div class="phase-legend">
+        <div class="phase-legend-item"><div class="legend-swatch" style="background:#4db8ff"></div>ia</div>
+        <div class="phase-legend-item"><div class="legend-swatch" style="background:#00e5a0"></div>ib</div>
+        <div class="phase-legend-item"><div class="legend-swatch" style="background:#00cfff"></div>ic</div>
+      </div>
+      <canvas class="chart" id="c_3ph" style="height:160px"></canvas>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div class="sim-bottombar">
+    <span><span class="status-dot idle" id="statusDot"></span><span id="statusTxt">Ready — press Run to simulate</span></span>
+    <span>Ts = 100 µs · SPMSM · Ld = Lq</span>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<div class="full-divider"></div>
+<div class="section" id="features">
+  <p class="section-label">What's included</p>
+  <h2 class="section-title">Full simulation package</h2>
+  <p class="section-sub">Validated Simulink R2025a model with MATLAB init script — ready for FOC, DTC, or inter-turn fault studies.</p>
+  <div class="features-grid">
+    <div class="feat-card"><div class="feat-icon">⚡</div><div class="feat-title">dq-Axis Model</div><p class="feat-desc">Full Park-transformed equations with Ld = Lq for surface-mounted topology.</p></div>
+    <div class="feat-card"><div class="feat-icon">🔧</div><div class="feat-title">Sell.m Init Script</div><p class="feat-desc">All motor constants, Ts = 100 µs sample time, and fault resistances pre-configured.</p></div>
+    <div class="feat-card"><div class="feat-icon">🛡️</div><div class="feat-title">Fault Modeling</div><p class="feat-desc">Phase fault resistances rfa, rfb, rfc — individually configurable for inter-turn fault studies.</p></div>
+    <div class="feat-card"><div class="feat-icon">📦</div><div class="feat-title">Simulink .slxc</div><p class="feat-desc">Pre-compiled R2025a cache with fast load time, compatible with all Simulink toolboxes.</p></div>
+    <div class="feat-card"><div class="feat-icon">📐</div><div class="feat-title">Mechanical Model</div><p class="feat-desc">J = 0.00161 kg·m², B = 0.002973 N·m·s — accurate torque-speed dynamics.</p></div>
+    <div class="feat-card"><div class="feat-icon">∞</div><div class="feat-title">Unlimited Runs</div><p class="feat-desc">Subscribers run unlimited parameter sweeps — no caps, full parameter editing.</p></div>
+  </div>
+</div>
+
+<!-- PRICING -->
+<div class="full-divider"></div>
+<div class="section" id="pricing" style="text-align:left">
+  <p class="section-label">Plans</p>
+  <h2 class="section-title">Choose your access</h2>
+  <p class="section-sub">Free users get 5 runs with default parameters. Subscribe to unlock full control and download the Simulink model files.</p>
+  <div class="pricing-grid">
+    <div class="plan">
+      <p class="plan-name">Basic</p>
+      <div class="plan-price"><sup>$</sup>29<sub>/mo</sub></div>
+      <p class="plan-desc">Students and individual researchers.</p>
+      <div class="plan-div"></div>
+      <ul class="plan-feats">
+        <li>Unlimited simulator runs</li>
+        <li>Full parameter editing</li>
+        <li>pmsm_model.slxc download</li>
+        <li>Sell.m init script</li>
+        <li>PDF documentation</li>
+        <li class="off">Simulink source (.slx)</li>
+        <li class="off">Email support</li>
+      </ul>
+      <button class="plan-btn ol" onclick="openModal('Basic','$29/mo')">Get Basic</button>
+    </div>
+    <div class="plan featured">
+      <div class="plan-badge">Most Popular</div>
+      <p class="plan-name">Pro</p>
+      <div class="plan-price"><sup>$</sup>79<sub>/mo</sub></div>
+      <p class="plan-desc">Engineers running FOC/DTC studies with fault modeling.</p>
+      <div class="plan-div"></div>
+      <ul class="plan-feats">
+        <li>Unlimited simulator runs</li>
+        <li>Full parameter editing</li>
+        <li>pmsm_model.slxc + .slx source</li>
+        <li>Sell.m init script</li>
+        <li>Full PDF + HTML docs</li>
+        <li>Fault injection examples</li>
+        <li class="off">Commercial license</li>
+      </ul>
+      <button class="plan-btn fl" onclick="openModal('Pro','$79/mo')">Get Pro</button>
+    </div>
+    <div class="plan">
+      <p class="plan-name">Enterprise</p>
+      <div class="plan-price"><sup>$</sup>199<sub>/mo</sub></div>
+      <p class="plan-desc">Teams, R&D departments, commercial projects.</p>
+      <div class="plan-div"></div>
+      <ul class="plan-feats">
+        <li>Everything in Pro</li>
+        <li>Commercial use license</li>
+        <li>Custom parameter fitting</li>
+        <li>Dedicated support channel</li>
+        <li>Quarterly model updates</li>
+        <li>Up to 10 team seats</li>
+      </ul>
+      <button class="plan-btn ol" onclick="openModal('Enterprise','$199/mo')">Get Enterprise</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-logo"><div class="nav-dot" style="animation:none;opacity:1"></div>PMSMSim</div>
+  <span class="footer-note">© 2026 · Simulink R2025a · Surface-mounted PMSM</span>
+  <span class="footer-note" style="color:var(--accent)">contact@pmsmsim.io</span>
+</footer>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <button class="modal-x" onclick="closeModal()">×</button>
+    <div id="formView">
+      <h2>Subscribe — <span style="color:var(--accent)" id="mPlan">Pro</span></h2>
+      <p class="modal-tag" id="mPrice">$79/mo · Cancel anytime</p>
+      <div class="fr">
+        <div class="fg"><label>First Name</label><input type="text" id="fN" placeholder="Somchai"></div>
+        <div class="fg"><label>Last Name</label><input type="text" id="fL" placeholder="Jaidee"></div>
+      </div>
+      <div class="fg"><label>Email</label><input type="email" id="fE" placeholder="you@kku.ac.th"></div>
+      <div class="fg"><label>Institution</label><input type="text" id="fI" placeholder="Khon Kaen University"></div>
+      <div class="fg">
+        <label>Use Case</label>
+        <select id="fU">
+          <option value="">Select…</option>
+          <option>Academic Research</option>
+          <option>Graduate Thesis / PhD</option>
+          <option>Motor Drive Control Design</option>
+          <option>Fault Detection &amp; Diagnosis</option>
+          <option>Commercial / Industry R&amp;D</option>
+          <option>Teaching / Education</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>MATLAB License</label>
+        <select id="fM">
+          <option value="">Select…</option>
+          <option>University / Campus</option>
+          <option>Individual (purchased)</option>
+          <option>Trial</option>
+          <option>Corporate</option>
+        </select>
+      </div>
+      <button class="sub-btn" onclick="submitForm()">Complete Subscription →</button>
+      <p class="form-note">🔒 Secure · Download links delivered within 24 hours</p>
+    </div>
+    <div class="success-view" id="successView">
+      <div class="sicon">✅</div>
+      <h2>You're subscribed!</h2>
+      <p style="font-family:'Space Mono',monospace;font-size:.65rem;color:var(--accent);margin:.4rem 0 1rem" id="sPlan"></p>
+      <p>Download links for <strong>pmsm_model.slxc</strong> and <strong>Sell.m</strong> will arrive in your email within 24 hours.<br><br>All simulator parameters are now unlocked for unlimited runs.</p>
+      <button class="sub-btn" style="margin-top:1.4rem" onclick="onSubSuccess()">Open Full Simulator ↗</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════
+   STATE
+═══════════════════════════════ */
+const MAX_FREE = 5;
+let runsUsed = parseInt(localStorage.getItem('pmsmRuns2') || '0');
+let subscribed = localStorage.getItem('pmsmSub2') === '1';
+let simRunning = false;
+
+/* ═══════════════════════════════
+   CHART ENGINE
+═══════════════════════════════ */
+function resizeCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width  = rect.width  * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return ctx;
+}
+
+function drawLineChart(canvasId, data, color, options = {}) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = resizeCanvas(canvas);
+  const W = canvas.getBoundingClientRect().width;
+  const H = canvas.getBoundingClientRect().height;
+
+  ctx.clearRect(0, 0, W, H);
+
+  /* background */
+  ctx.fillStyle = '#161b27';
+  ctx.fillRect(0, 0, W, H);
+
+  if (!data || data.length < 2) return;
+
+  const minV = options.min !== undefined ? options.min : Math.min(...data) * 1.15;
+  const maxV = options.max !== undefined ? options.max : Math.max(...data) * 1.15;
+  const range = maxV - minV || 1;
+
+  /* grid lines + labels */
+  const gridCount = 4;
+  ctx.strokeStyle = '#1e2d3d';
+  ctx.lineWidth = 0.5;
+  ctx.font = '9px Space Mono, monospace';
+  ctx.fillStyle = '#4a5568';
+  ctx.textAlign = 'left';
+  for (let i = 0; i <= gridCount; i++) {
+    const y = H - (i / gridCount) * H;
+    const val = minV + (i / gridCount) * range;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillText(val.toFixed(val > 100 ? 0 : val > 10 ? 1 : 2), 4, y - 3);
+  }
+
+  /* line */
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i / (data.length - 1)) * W;
+    const y = H - ((v - minV) / range) * H;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  /* area fill */
+  ctx.strokeStyle = 'transparent';
+  const zeroY = H - ((0 - minV) / range) * H;
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, color + '22');
+  grad.addColorStop(1, color + '00');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i / (data.length - 1)) * W;
+    const y = H - ((v - minV) / range) * H;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.lineTo(W, Math.min(H, zeroY));
+  ctx.lineTo(0, Math.min(H, zeroY));
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawMultiLine(canvasId, datasets, options = {}) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = resizeCanvas(canvas);
+  const W = canvas.getBoundingClientRect().width;
+  const H = canvas.getBoundingClientRect().height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#161b27'; ctx.fillRect(0, 0, W, H);
+
+  const allVals = datasets.flatMap(d => d.data);
+  const minV = options.min !== undefined ? options.min : Math.min(...allVals) * 1.2;
+  const maxV = options.max !== undefined ? options.max : Math.max(...allVals) * 1.2;
+  const range = maxV - minV || 1;
+
+  /* grid */
+  ctx.strokeStyle = '#1e2d3d'; ctx.lineWidth = 0.5;
+  ctx.font = '9px Space Mono, monospace'; ctx.fillStyle = '#4a5568'; ctx.textAlign = 'left';
+  for (let i = 0; i <= 4; i++) {
+    const y = H - (i / 4) * H;
+    const val = minV + (i / 4) * range;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillText(val.toFixed(1), 4, y - 3);
+  }
+
+  datasets.forEach(ds => {
+    ctx.strokeStyle = ds.color; ctx.lineWidth = 1.6;
+    ctx.shadowColor = ds.color; ctx.shadowBlur = 5;
+    ctx.beginPath();
+    ds.data.forEach((v, i) => {
+      const x = (i / (ds.data.length - 1)) * W;
+      const y = H - ((v - minV) / range) * H;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  });
+}
+
+/* ═══════════════════════════════
+   SIMULATE
+═══════════════════════════════ */
+function buildTransient(N, peakT, steady, overshoot, decayK) {
+  return Array.from({length: N}, (_, i) => {
+    const t = i / (N - 1);
+    if (t < 0.02) return steady * t / 0.02 * 0.1;
+    const env = steady + (peakT - steady) * Math.exp(-decayK * (t - 0.02));
+    return env + (overshoot || 0) * Math.exp(-40 * (t - 0.02)) * Math.sin(80 * t);
+  });
+}
+
+function runSim() {
+  if (!subscribed && runsUsed >= MAX_FREE) {
+    document.getElementById('gateOverlay').classList.add('show');
+    return;
+  }
+
+  const Rs  = parseFloat(document.getElementById('p_Rs').value)  || 1.72;
+  const Lls = parseFloat(document.getElementById('p_Lls').value) / 1000 || 16.365e-3;
+  const Lm  = parseFloat(document.getElementById('p_Lm').value)  / 1000 || 4.69e-3;
+  const lam = parseFloat(document.getElementById('p_lam').value) || 0.1722;
+  const wrRef = parseFloat(document.getElementById('p_wr').value) || 1200;
+  const TL  = parseFloat(document.getElementById('p_TL').value)  || 0.5;
+  const P   = parseInt(document.getElementById('p_P').value)      || 1;
+  const J   = 0.00161, B = 0.002973;
+
+  const Ls  = Lls + 1.5 * Lm;
+  const we  = wrRef * P * Math.PI / 30;
+  const tau = Ls / Rs;
+
+  /* Steady-state FOC: Id=0, Iq from torque balance */
+  const IqSS = (TL + B * wrRef * Math.PI / 30) / (1.5 * P * lam);
+  const Te_SS = 1.5 * P * lam * IqSS;
+  const Vd_SS = -we * Ls * IqSS;
+  const Vq_SS = Rs * IqSS + we * lam;
+  const Ia_SS = Math.sqrt(2/3) * IqSS;
+
+  const N = 200;
+
+  /* Rotor speed: rises with small overshoot */
+  const wrData = buildTransient(N, wrRef * 1.28, wrRef, wrRef * 0.1, 12);
+
+  /* Torque: large peak then settles */
+  const tePeak = Te_SS * 18;
+  const teData = buildTransient(N, tePeak, Te_SS, Te_SS * 2, 18);
+
+  /* Id: stays near 0 with small transient dip */
+  const idData = Array.from({length: N}, (_, i) => {
+    const t = i / (N - 1);
+    return -0.18 * Math.exp(-30 * t) * Math.sin(50 * t);
+  });
+
+  /* Iq: big transient peak then decays to steady */
+  const iqPeak = IqSS * 22;
+  const iqData = buildTransient(N, iqPeak, IqSS, IqSS * 3, 20);
+
+  /* Vd: dip then recovers */
+  const vdData = Array.from({length: N}, (_, i) => {
+    const t = i / (N - 1);
+    const dip = -55 * Math.exp(-30 * t) + Vd_SS;
+    return Math.max(-70, dip);
+  });
+
+  /* Vq: large spike then settles */
+  const vqPeak = 155;
+  const vqData = buildTransient(N, vqPeak, Vq_SS, vqPeak * 0.3, 15);
+
+  /* 3-phase currents: transient then sinusoidal */
+  const freq = we / (2 * Math.PI);
+  const ia = [], ib = [], ic = [];
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1) * 0.4;   // 400 ms window
+    const env = IqSS * Math.sqrt(2) + (iqPeak * 0.9 - IqSS) * Math.exp(-20 * t);
+    ia.push(env * Math.sin(2 * Math.PI * freq * t));
+    ib.push(env * Math.sin(2 * Math.PI * freq * t - 2 * Math.PI / 3));
+    ic.push(env * Math.sin(2 * Math.PI * freq * t + 2 * Math.PI / 3));
+  }
+
+  /* update value badges */
+  document.getElementById('v_wr').textContent = wrRef.toFixed(0) + ' RPM';
+  document.getElementById('v_te').textContent = Te_SS.toFixed(3) + ' N·m';
+  document.getElementById('v_id').textContent = (0).toFixed(3) + ' A';
+  document.getElementById('v_iq').textContent = IqSS.toFixed(3) + ' A';
+  document.getElementById('v_vd').textContent = Vd_SS.toFixed(1) + ' V';
+  document.getElementById('v_vq').textContent = Vq_SS.toFixed(1) + ' V';
+  document.getElementById('v_ia').textContent = Ia_SS.toFixed(3) + ' A';
+
+  /* draw */
+  drawLineChart('c_wr',  wrData, '#4db8ff', { min: 0, max: wrRef * 1.4 });
+  drawLineChart('c_te',  teData, '#00cfff', { min: -1, max: tePeak * 1.1 });
+  drawLineChart('c_id',  idData, '#f0a500', { min: -1, max: 1 });
+  drawLineChart('c_iq',  iqData, '#00e5a0', { min: -5, max: iqPeak * 1.1 });
+  drawLineChart('c_vd',  vdData, '#9f7aea', { min: -75, max: 15 });
+  drawLineChart('c_vq',  vqData, '#ff4d8f', { min: 15, max: 165 });
+  drawMultiLine('c_3ph',
+    [{data: ia, color:'#4db8ff'}, {data: ib, color:'#00e5a0'}, {data: ic, color:'#00cfff'}],
+    { min: -iqPeak, max: iqPeak }
+  );
+
+  /* status */
+  document.getElementById('statusDot').classList.remove('idle');
+  document.getElementById('statusTxt').textContent =
+    'Last run: ωr=' + wrRef + ' RPM · Te=' + Te_SS.toFixed(3) + ' N·m · Iq=' + IqSS.toFixed(3) + ' A';
+
+  /* count */
+  if (!subscribed) {
+    runsUsed++;
+    localStorage.setItem('pmsmRuns2', runsUsed);
+    updateDots();
+    if (runsUsed >= MAX_FREE) {
+      document.getElementById('runBtn').disabled = true;
+      setTimeout(() => document.getElementById('gateOverlay').classList.add('show'), 1200);
+    }
+  }
+}
+
+/* ═══════════════════════════════
+   DOTS & LOCK
+═══════════════════════════════ */
+function updateDots() {
+  const left = Math.max(0, MAX_FREE - runsUsed);
+  document.getElementById('runLeftTxt').textContent = subscribed ? '∞' : left + ' left';
+  for (let i = 0; i < MAX_FREE; i++) {
+    const d = document.getElementById('rd' + i);
+    d.classList.remove('active', 'spent');
+    if (i < runsUsed && !subscribed) d.classList.add('spent');
+  }
+}
+
+function applySubscribed() {
+  subscribed = true;
+  localStorage.setItem('pmsmSub2', '1');
+  document.querySelectorAll('.param-input').forEach(el => el.disabled = false);
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('lockBadge').classList.remove('show');
+  document.getElementById('gateOverlay').classList.remove('show');
+  document.getElementById('runLeftTxt').textContent = '∞';
+}
+
+function checkAccess() {
+  updateDots();
+  if (subscribed) { applySubscribed(); return; }
+  if (runsUsed > 0) document.getElementById('lockBadge').style.display = 'flex';
+  if (runsUsed >= MAX_FREE) {
+    document.getElementById('runBtn').disabled = true;
+    document.getElementById('gateOverlay').classList.add('show');
+  }
+}
+
+/* ═══════════════════════════════
+   MODAL
+═══════════════════════════════ */
+let _plan = '', _price = '';
+function openModal(plan, price) {
+  _plan = plan; _price = price;
+  document.getElementById('mPlan').textContent = plan;
+  document.getElementById('mPrice').textContent = price + ' · Cancel anytime';
+  document.getElementById('formView').style.display = 'block';
+  document.getElementById('successView').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+function closeModalOutside(e) { if (e.target === document.getElementById('modalOverlay')) closeModal(); }
+
+function submitForm() {
+  const first = document.getElementById('fN').value.trim();
+  const email = document.getElementById('fE').value.trim();
+  if (!first || !email.includes('@')) { alert('Please enter your name and a valid email address.'); return; }
+  document.getElementById('formView').style.display = 'none';
+  document.getElementById('successView').style.display = 'block';
+  document.getElementById('sPlan').textContent = _plan + ' · ' + _price;
+}
+
+function onSubSuccess() {
+  applySubscribed();
+  closeModal();
+  document.getElementById('sim').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ═══════════════════════════════
+   INIT
+═══════════════════════════════ */
+checkAccess();
+
+/* resize observer to redraw charts when layout settles */
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    // redraw blank state on resize only if already simulated
+    const hasData = document.getElementById('v_wr').textContent !== '— RPM';
+    if (hasData) runSim();
+  }).observe(document.getElementById('sim'));
+}
+</script>
+</body>
+</html>
